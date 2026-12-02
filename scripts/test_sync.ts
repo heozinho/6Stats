@@ -2,14 +2,15 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './src/db/schema';
 import { getValidSpotifyToken, getRecentlyPlayed } from './src/services/spotify';
+import { requiredEnv } from './required-env';
 
-const dbUrl = "postgresql://postgres:Welovepurple12%3F@db.eosghccvgazzqoazbnjd.supabase.co:5432/postgres";
+const dbUrl = requiredEnv('DATABASE_URL');
 const client = postgres(dbUrl, { max: 1 });
 const db = drizzle(client, { schema });
 
 const env = {
-  SPOTIFY_CLIENT_ID: "9a1ca717d6b1408b933d3b01a6e97a37",
-  SPOTIFY_CLIENT_SECRET: "ca4a6bed18004c20aed57954337527ae"
+  SPOTIFY_CLIENT_ID: requiredEnv('SPOTIFY_CLIENT_ID'),
+  SPOTIFY_CLIENT_SECRET: requiredEnv('SPOTIFY_CLIENT_SECRET'),
 };
 
 async function main() {

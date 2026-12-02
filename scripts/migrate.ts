@@ -1,7 +1,8 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { requiredEnv } from './required-env';
 
-const connectionString = 'postgresql://postgres.eosghccvgazzqoazbnjd:Welovepurple12%3F@aws-1-eu-west-2.pooler.supabase.com:6543/postgres';
+const connectionString = requiredEnv('DATABASE_URL');
 const client = postgres(connectionString);
 const db = drizzle(client);
 

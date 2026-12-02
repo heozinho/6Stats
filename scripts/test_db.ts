@@ -2,8 +2,9 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './src/db/schema';
 import { sql } from 'drizzle-orm';
+import { requiredEnv } from './required-env';
 
-const dbUrl = "postgresql://postgres:Welovepurple12%3F@db.eosghccvgazzqoazbnjd.supabase.co:5432/postgres";
+const dbUrl = requiredEnv('DATABASE_URL');
 const client = postgres(dbUrl, { max: 1 });
 const db = drizzle(client, { schema });
 

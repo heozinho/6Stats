@@ -1,37 +1,82 @@
 import { Hono } from 'hono';
 import { Bindings, Variables } from '../types';
-import { exchangeCodeForToken, getUserProfile } from '../services/spotify';
+import { exchangeCodeForToken, getUserProfile, getValidSpotifyToken } from '../services/spotify';
 import { getDb } from '../db';
 import { users, spotifyTokens, apiKeys } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { sign } from 'hono/jwt';
-import { getValidSpotifyToken } from '../services/spotify';
+import { deleteUserData } from '../services/account';
+import { requireSession } from '../middleware/session';
+import {
+  CODE_VERIFIER_PATTERN,
+  isAllowedOrigin,
+  isAllowedRedirectUri,
+  SESSION_MAX_AGE,
+  clearSessionCookie,
+  setSessionCookie,
+} from '../lib/security';
 
 export const auth = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
-auth.post('/spotify/connect', async (c) => {
-  const { code, redirect_uri } = await c.req.json();
-  const env = c.env;
+function publicUser(user: { id: string; displayName: string | null; imageUrl: string | null }) {
+  return {
+    id: user.id,
+    displayName: user.displayName,
+    imageUrl: user.imageUrl,
+  };
+}
 
-  if (!code) {
-    return c.json({ error: 'Code is required' }, 400);
+function browserOriginAllowed(origin: string | undefined): boolean {
+  return !origin || isAllowedOrigin(origin);
+}
+
+auth.post('/spotify/connect', async (c) => {
+  if (!browserOriginAllowed(c.req.header('Origin'))) {
+    return c.json({ error: 'Origin not allowed' }, 403);
   }
 
+  let body: unknown;
   try {
-    const redirectUri = redirect_uri || `${env.APP_URL}/auth/callback`; // Fallback to env
-    const tokenData = await exchangeCodeForToken(code, redirectUri, env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET);
-    
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON body' }, 400);
+  }
+
+  const { code, redirect_uri: redirectUri, code_verifier: codeVerifier } = (body ?? {}) as {
+    code?: unknown;
+    redirect_uri?: unknown;
+    code_verifier?: unknown;
+  };
+
+  if (typeof code !== 'string' || code.length < 1 || code.length > 512) {
+    return c.json({ error: 'Code is required' }, 400);
+  }
+  if (typeof redirectUri !== 'string' || !isAllowedRedirectUri(redirectUri)) {
+    return c.json({ error: 'redirect_uri is not allowed' }, 400);
+  }
+  if (typeof codeVerifier !== 'string' || !CODE_VERIFIER_PATTERN.test(codeVerifier)) {
+    return c.json({ error: 'code_verifier is invalid' }, 400);
+  }
+
+  const env = c.env;
+
+  try {
+    const tokenData = await exchangeCodeForToken(
+      code,
+      redirectUri,
+      codeVerifier,
+      env.SPOTIFY_CLIENT_ID,
+      env.SPOTIFY_CLIENT_SECRET,
+    );
+
     const profile = await getUserProfile(tokenData.access_token);
-    
     const db = getDb(env.DATABASE_URL);
-    
-    // Check if user exists
-    let user = await db.select().from(users).where(eq(users.spotifyUserId, profile.id)).limit(1).then(res => res[0]);
-    
+
+    let user = await db.select().from(users).where(eq(users.spotifyUserId, profile.id)).limit(1).then((res) => res[0]);
+
     const imageUrl = profile.images.length > 0 ? profile.images[0].url : null;
-    
+
     if (!user) {
-      // Create user
       const inserted = await db.insert(users).values({
         id: crypto.randomUUID(),
         spotifyUserId: profile.id,
@@ -40,19 +85,18 @@ auth.post('/spotify/connect', async (c) => {
       }).returning();
       user = inserted[0];
     } else {
-      // Update display name and image url
       await db.update(users).set({
         displayName: profile.display_name,
         imageUrl,
       }).where(eq(users.id, user.id));
+      user = { ...user, displayName: profile.display_name, imageUrl };
     }
 
-    // Upsert tokens
     const expiresAt = new Date(Date.now() + tokenData.expires_in * 1000);
     await db.insert(spotifyTokens).values({
       userId: user.id,
-      accessTokenEncrypted: tokenData.access_token, // Ideally we encrypt these
-      refreshTokenEncrypted: tokenData.refresh_token, // Ideally encrypt
+      accessTokenEncrypted: tokenData.access_token,
+      refreshTokenEncrypted: tokenData.refresh_token,
       expiresAt,
     }).onConflictDoUpdate({
       target: spotifyTokens.userId,
@@ -60,63 +104,85 @@ auth.post('/spotify/connect', async (c) => {
         accessTokenEncrypted: tokenData.access_token,
         refreshTokenEncrypted: tokenData.refresh_token,
         expiresAt,
-      }
+      },
     });
 
-    // Create session JWT
+    const now = Math.floor(Date.now() / 1000);
     const token = await sign({
       sub: user.id,
-      exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30, // 30 days
-    }, env.JWT_SECRET);
+      iat: now,
+      exp: now + SESSION_MAX_AGE,
+    }, env.JWT_SECRET, 'HS256');
 
-    return c.json({ token, user });
-  } catch (err: any) {
-    return c.json({ error: err.message }, 500);
+    setSessionCookie(c, token);
+    return c.json({ user: publicUser(user) });
+  } catch (err) {
+    console.error('spotify connect failed', err instanceof Error ? err.message : 'unknown error');
+    return c.json({ error: 'Failed to connect with Spotify' }, 500);
   }
 });
 
-// Middleware for JWT protected auth routes
-auth.use('/api-keys*', async (c, next) => {
-  const jwtMiddleware = jwt({
-    secret: c.env.JWT_SECRET,
-    alg: 'HS256',
-  });
-  return jwtMiddleware(c, next);
+auth.post('/logout', (c) => {
+  if (!browserOriginAllowed(c.req.header('Origin'))) {
+    return c.json({ error: 'Origin not allowed' }, 403);
+  }
+  clearSessionCookie(c);
+  return c.json({ ok: true });
 });
 
-auth.get('/api-keys', async (c) => {
-  const payload = c.get('jwtPayload');
-  const userId = payload.sub as string;
+auth.use('/me', requireSession);
+
+auth.get('/me', async (c) => {
   const db = getDb(c.env.DATABASE_URL);
-  
+  const user = await db.select().from(users).where(eq(users.id, c.get('userId'))).limit(1).then((res) => res[0]);
+  if (!user) {
+    clearSessionCookie(c);
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+  return c.json({ user: publicUser(user) });
+});
+
+auth.delete('/me', async (c) => {
+  try {
+    await deleteUserData(c.get('userId'), c.env);
+  } catch (err) {
+    console.error('delete user data failed', err instanceof Error ? err.message : 'unknown error');
+    return c.json({ error: 'Could not delete your data' }, 500);
+  }
+  clearSessionCookie(c);
+  return c.json({ deleted: true });
+});
+
+auth.use('/api-keys*', requireSession);
+
+auth.get('/api-keys', async (c) => {
+  const userId = c.get('userId');
+  const db = getDb(c.env.DATABASE_URL);
   const keys = await db.select().from(apiKeys).where(eq(apiKeys.userId, userId));
   return c.json(keys);
 });
 
 auth.post('/api-keys', async (c) => {
-  const payload = c.get('jwtPayload');
-  const userId = payload.sub as string;
+  const userId = c.get('userId');
   const db = getDb(c.env.DATABASE_URL);
-  
-  // Generate a random key
+
   const key = 'mz_' + crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '').substring(0, 16);
-  
+
   const inserted = await db.insert(apiKeys).values({
     id: crypto.randomUUID(),
     userId,
     key,
   }).returning();
-  
+
   return c.json(inserted[0]);
 });
 
 auth.delete('/api-keys/:id', async (c) => {
-  const payload = c.get('jwtPayload');
-  const userId = payload.sub as string;
+  const userId = c.get('userId');
   const db = getDb(c.env.DATABASE_URL);
   const id = c.req.param('id');
-  
-  await db.delete(apiKeys).where(eq(apiKeys.id, id));
+
+  await db.delete(apiKeys).where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId)));
   return c.json({ success: true });
 });
 
@@ -142,4 +208,3 @@ auth.get('/muzeebra/token', async (c) => {
     return c.json({ error: err.message }, 500);
   }
 });
-

@@ -11,4 +11,10 @@ export type Bindings = {
 
 export type Variables = {
   userId: string; // Set by auth middleware
+  jwtPayload: {
+    sub?: unknown;
+    exp?: number;
+    iat?: number;
+    [key: string]: unknown;
+  };
 };

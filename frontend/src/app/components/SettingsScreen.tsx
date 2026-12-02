@@ -8,7 +8,15 @@ interface ApiKey {
   createdAt: string;
 }
 
-export function SettingsScreen({ backendUrl, fetchWithAuth }: { backendUrl: string, fetchWithAuth: any }) {
+export function SettingsScreen({
+  backendUrl,
+  fetchWithAuth,
+  onOpenPrivacy,
+}: {
+  backendUrl: string;
+  fetchWithAuth: (input: string, init?: RequestInit) => Promise<Response>;
+  onOpenPrivacy: () => void;
+}) {
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -125,6 +133,20 @@ export function SettingsScreen({ backendUrl, fetchWithAuth }: { backendUrl: stri
             className="w-full py-3 px-4 bg-purple-500 hover:bg-purple-600 text-white font-semibold rounded-xl transition-all disabled:opacity-50"
           >
             {generating ? 'Generating...' : 'Generate New Key'}
+          </button>
+        </div>
+
+        <div className="glass p-6 rounded-3xl border border-white/5 space-y-4 mt-6">
+          <h2 className="text-xl font-semibold">Privacy</h2>
+          <p className="text-sm text-gray-400">
+            Data provided by Spotify. 6Stats is an experimental demo, provided as-is, and is not endorsed by Spotify.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenPrivacy}
+            className="text-sm font-semibold text-orange-300 underline underline-offset-4"
+          >
+            Privacy, disconnect, and delete my data
           </button>
         </div>
       </div>

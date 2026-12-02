@@ -9,6 +9,9 @@
       "ESNext"
     ],
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "jsxImportSource": "hono/jsx",
+    "noEmit": true,
+    "types": ["@cloudflare/workers-types"]
   },
+  "include": ["src/**/*.ts"]
 }
