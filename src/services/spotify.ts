@@ -4,11 +4,18 @@ import { eq } from 'drizzle-orm';
 const SPOTIFY_API_URL = 'https://api.spotify.com/v1';
 const SPOTIFY_ACCOUNTS_URL = 'https://accounts.spotify.com/api/token';
 
-export async function exchangeCodeForToken(code: string, redirectUri: string, clientId: string, clientSecret: string) {
+export async function exchangeCodeForToken(
+  code: string,
+  redirectUri: string,
+  codeVerifier: string,
+  clientId: string,
+  clientSecret: string,
+) {
   const params = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
     redirect_uri: redirectUri,
+    code_verifier: codeVerifier,
   });
 
   const response = await fetch(SPOTIFY_ACCOUNTS_URL, {
@@ -21,6 +28,7 @@ export async function exchangeCodeForToken(code: string, redirectUri: string, cl
   });
 
   if (!response.ok) {
+    console.error('spotify token exchange failed', response.status);
     throw new Error('Failed to exchange code for token');
   }
 
@@ -101,7 +109,8 @@ export async function getRecentlyPlayed(accessToken: string, limit = 50, after?:
         id: string;
         name: string;
         duration_ms: number;
-        album: { id: string; name: string };
+        preview_url?: string | null;
+        album: { id: string; name: string; images?: { url: string }[] };
         artists: { id: string; name: string; genres?: string[] }[];
       };
       played_at: string;

@@ -2,13 +2,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './src/db/schema';
 import { eq } from 'drizzle-orm';
+import { requiredEnv } from './required-env';
 
-const connectionString = 'postgresql://postgres:Welovepurple12%3F@db.eosghccvgazzqoazbnjd.supabase.co:5432/postgres';
+const connectionString = requiredEnv('DATABASE_URL');
 const client = postgres(connectionString);
 const db = drizzle(client, { schema });
 
-const SPOTIFY_CLIENT_ID = '9a1ca717d6b1408b933d3b01a6e97a37';
-const SPOTIFY_CLIENT_SECRET = 'ca4a6bed18004c20aed57954337527ae';
+const SPOTIFY_CLIENT_ID = requiredEnv('SPOTIFY_CLIENT_ID');
+const SPOTIFY_CLIENT_SECRET = requiredEnv('SPOTIFY_CLIENT_SECRET');
 
 async function getFreshUserToken(): Promise<string> {
   const tokens = await db.select().from(schema.spotifyTokens).limit(1);

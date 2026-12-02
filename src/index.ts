@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { jwt } from 'hono/jwt';
 import { Bindings, Variables } from './types';
 import { auth } from './routes/auth';
 import { sync } from './routes/sync';
@@ -8,8 +7,26 @@ import { stats } from './routes/stats';
 import { playlists } from './routes/playlists';
 import { runArchiving } from './crons/archive';
 import { syncAllUsers } from './crons/syncAll';
+import { isAllowedOrigin } from './lib/security';
+import { requireSession } from './middleware/session';
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'no-referrer');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Cache-Control', 'no-store');
+});
+
+app.use('*', cors({
+  origin: (origin) => (isAllowedOrigin(origin) ? origin : null),
+  allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+  maxAge: 600,
+}));
 
 app.get('/db-fix-mood', async (c) => {
   const { getDb } = await import('./db');
@@ -26,37 +43,11 @@ app.get('/db-fix-mood', async (c) => {
   }
 });
 
-app.use('*', cors());
-
 app.route('/auth', auth);
 
-// Protect sync routes
-app.use('/sync/*', (c, next) => {
-  const jwtMiddleware = jwt({
-    secret: c.env.JWT_SECRET,
-    alg: 'HS256',
-  });
-  return jwtMiddleware(c, next);
-});
-app.use('/sync/*', async (c, next) => {
-  const payload = c.get('jwtPayload');
-  c.set('userId', payload.sub as string);
-  await next();
-});
-
-// Protect stats routes
-app.use('/stats/*', (c, next) => {
-  const jwtMiddleware = jwt({
-    secret: c.env.JWT_SECRET,
-    alg: 'HS256',
-  });
-  return jwtMiddleware(c, next);
-});
-app.use('/stats/*', async (c, next) => {
-  const payload = c.get('jwtPayload');
-  c.set('userId', payload.sub as string);
-  await next();
-});
+app.use('/sync/*', requireSession);
+app.use('/stats/*', requireSession);
+app.use('/playlists/*', requireSession);
 
 app.route('/sync', sync);
 app.route('/stats', stats);

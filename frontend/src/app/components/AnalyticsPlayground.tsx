@@ -7,9 +7,11 @@ import html2canvas from 'html2canvas';
 
 interface AnalyticsPlaygroundProps {
   history: any[];
+  backendUrl: string;
+  fetchWithAuth: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
-export function AnalyticsPlayground({ history: initialHistory }: AnalyticsPlaygroundProps) {
+export function AnalyticsPlayground({ history: initialHistory, backendUrl, fetchWithAuth }: AnalyticsPlaygroundProps) {
   const [history, setHistory] = useState(initialHistory);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -27,10 +29,7 @@ export function AnalyticsPlayground({ history: initialHistory }: AnalyticsPlaygr
     setLoading(true);
     setPage(newPage);
     try {
-      const token = localStorage.getItem('6stats_token');
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/stats/history?page=${newPage}&limit=50`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await fetchWithAuth(`${backendUrl}/stats/history?page=${newPage}&limit=50`);
       if (res.ok) {
         const data = await res.json();
         setHistory(data.history);
@@ -71,13 +70,9 @@ export function AnalyticsPlayground({ history: initialHistory }: AnalyticsPlaygr
         return;
       }
       
-      const token = localStorage.getItem('6stats_token');
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/playlists/splice`, {
+      const res = await fetchWithAuth(`${backendUrl}/playlists/splice`, {
         method: 'POST',
-        headers: { 
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           trackIds: highEnergyTracks,
           name: '6Stats: High Energy DNA Spliced'

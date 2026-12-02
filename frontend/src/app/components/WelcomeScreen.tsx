@@ -1,12 +1,14 @@
 import { Music } from 'lucide-react';
 import { motion, useAnimation } from 'motion/react';
 import { useState, useEffect } from 'react';
+import { beginSpotifyLogin } from '../../lib/oauth';
 
 interface WelcomeScreenProps {
-  onConnect: () => void;
+  onOpenPrivacy: () => void;
+  onError: (message: string) => void;
 }
 
-export function WelcomeScreen({ onConnect: _onConnect }: WelcomeScreenProps) {
+export function WelcomeScreen({ onOpenPrivacy, onError }: WelcomeScreenProps) {
   const [showStats, setShowStats] = useState(false);
   const controls = useAnimation();
 
@@ -124,9 +126,13 @@ export function WelcomeScreen({ onConnect: _onConnect }: WelcomeScreenProps) {
         <motion.button
           onClick={() => {
             const clientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID;
-            const redirectUri = encodeURIComponent(window.location.origin + '/');
-            const scope = encodeURIComponent('user-read-recently-played user-top-read playlist-modify-public playlist-modify-private');
-            window.location.href = `https://accounts.spotify.com/authorize?client_id=${clientId}&response_type=code&redirect_uri=${redirectUri}&scope=${scope}`;
+            if (!clientId) {
+              onError('Spotify client id is not configured');
+              return;
+            }
+            void beginSpotifyLogin(clientId).catch(() => {
+              onError('Could not start Spotify login');
+            });
           }}
           className="mt-8 w-full py-5 px-8 rounded-full bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-400 text-black font-bold text-lg shadow-2xl relative overflow-hidden group"
           whileHover={{ scale: 1.05 }}
@@ -141,6 +147,24 @@ export function WelcomeScreen({ onConnect: _onConnect }: WelcomeScreenProps) {
             Connect with Spotify
           </span>
         </motion.button>
+
+        <motion.div
+          className="flex flex-col items-center gap-3"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.7 }}
+        >
+          <button
+            type="button"
+            onClick={onOpenPrivacy}
+            className="text-sm text-gray-400 underline underline-offset-4 hover:text-gray-200"
+          >
+            Privacy
+          </button>
+          <p className="text-xs text-center text-gray-500 max-w-sm leading-relaxed">
+            Data provided by Spotify. 6Stats is an experimental demo, provided as-is, and is not endorsed by Spotify.
+          </p>
+        </motion.div>
       </motion.div>
     </div>
   );
