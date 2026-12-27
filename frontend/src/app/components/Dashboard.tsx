@@ -77,7 +77,7 @@ export function Dashboard({ backendUrl, fetchWithAuth, lastSynced, onViewStatCar
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center gap-4">
+      <div className="min-h-svh w-full flex flex-col items-center justify-center gap-4">
         <div className="animate-spin w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full" />
         <p className="text-xl font-bold bg-gradient-to-r from-orange-400 to-yellow-400 bg-clip-text text-transparent">
           Syncing with Spotify...
@@ -95,7 +95,7 @@ export function Dashboard({ backendUrl, fetchWithAuth, lastSynced, onViewStatCar
   const totalPlays      = heroStats?.totalPlays ?? 0;
 
   return (
-    <div className="min-h-screen w-full p-6 pb-24 overflow-y-auto">
+    <div className="min-h-svh w-full p-6 pb-24 overflow-y-auto">
 
       {/* Header */}
       <motion.div

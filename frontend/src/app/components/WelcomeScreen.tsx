@@ -23,7 +23,7 @@ export function WelcomeScreen({ onConnect: _onConnect }: WelcomeScreenProps) {
   }, [controls]);
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center p-6 relative overflow-hidden">
+    <div className="min-h-svh w-full flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Coachella-inspired animated background */}
       <div className="absolute inset-0 overflow-hidden">
         <motion.div

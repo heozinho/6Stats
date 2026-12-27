@@ -15,7 +15,7 @@ sync.post('/recent', async (c) => {
   const db = getDb(env.DATABASE_URL);
 
   try {
-    console.log('[sync] step 1: getting valid token for', userId);
+    console.log('[sync] step 1: acquiring valid Spotify token');
     const token = await getValidSpotifyToken(userId, db, env);
     
     console.log('[sync] step 2: fetching recently played');

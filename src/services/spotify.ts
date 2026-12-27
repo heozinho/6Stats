@@ -131,7 +131,6 @@ export async function getAudioFeatures(accessToken: string, trackIds: string[]) 
 }
 
 export async function getValidSpotifyToken(userId: string, db: any, env: any) {
-  console.log('[getValidSpotifyToken] fetching token for', userId);
 
   const rows = await db
     .select()
@@ -145,16 +144,13 @@ export async function getValidSpotifyToken(userId: string, db: any, env: any) {
     throw new Error('Spotify connected account not found');
   }
 
-  console.log('[getValidSpotifyToken] token expiresAt:', result.expiresAt, 'now:', new Date().toISOString());
 
   // Token still valid
   if (new Date() < new Date(result.expiresAt)) {
-    console.log('[getValidSpotifyToken] token still valid');
     return result.accessTokenEncrypted;
   }
 
   // Token expired — refresh it
-  console.log('[getValidSpotifyToken] token expired, refreshing...');
   const newTokens = await refreshAccessToken(
     result.refreshTokenEncrypted,
     env.SPOTIFY_CLIENT_ID,
@@ -168,7 +164,6 @@ export async function getValidSpotifyToken(userId: string, db: any, env: any) {
     .set({ accessTokenEncrypted: newTokens.access_token, expiresAt })
     .where(eq(spotifyTokens.userId, userId));
 
-  console.log('[getValidSpotifyToken] token refreshed, new expiry:', expiresAt.toISOString());
   return newTokens.access_token;
 }
 

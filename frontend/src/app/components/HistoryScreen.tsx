@@ -99,7 +99,7 @@ export function HistoryScreen({ backendUrl, fetchWithAuth, lastSynced }: History
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center gap-4">
+      <div className="min-h-svh w-full flex flex-col items-center justify-center gap-4">
         <div className="animate-spin w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full" />
         <p className="text-gray-400 text-sm">Loading your history...</p>
       </div>
@@ -107,7 +107,7 @@ export function HistoryScreen({ backendUrl, fetchWithAuth, lastSynced }: History
   }
 
   return (
-    <div className="min-h-screen w-full pb-28 overflow-y-auto">
+    <div className="min-h-svh w-full pb-28 overflow-y-auto">
       {/* Header */}
       <motion.div
         className="sticky top-0 z-10 px-6 pt-6 pb-4 bg-background/80 backdrop-blur-xl border-b border-white/5"

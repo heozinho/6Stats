@@ -17,3 +17,7 @@
 
 ## UI Changes
 - Run `$ui-polish` on all UI changes under `frontend/`.
+
+## Docs & Verification MCPs
+- Use the **Context7 MCP** (`resolve-library-id` / `query-docs`) for up-to-date Hono, Drizzle, Cloudflare Workers, React, Vite, and Recharts docs before guessing APIs.
+- Use the **Chrome DevTools MCP** to visually verify UI changes under `frontend/` at desktop and mobile viewports (check console errors and horizontal overflow) before shipping.
